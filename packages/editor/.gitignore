@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+*.tsbuildinfo
+
+# Self-hosted Pyodide assets (copied from the npm package for air-gapped use).
+# Regenerate with: cp node_modules/pyodide/{pyodide*.{js,mjs,wasm},python_stdlib.zip,pyodide-lock.json} public/pyodide/
+public/pyodide/
+
+# Playwright
+/test-results/
+/playwright-report/
