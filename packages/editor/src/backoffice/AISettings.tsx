@@ -1,5 +1,5 @@
 // SOICAD — AI model settings.
-// Choose the Claude model the AI drawer uses. Default is Sonnet 5.5.
+// Choose the Claude model the AI drawer uses. Default is the newest Opus (5.5).
 
 import { useState } from 'react'
 import { AI_MODELS, loadAiModel, saveAiModel, type AiModelId } from './config'
@@ -19,7 +19,7 @@ export function AISettings() {
     <div className="admin-section">
       <h2>מודל ה-AI</h2>
       <p className="panel-hint">
-        המודל שבו משתמש עוזר ה-AI. ברירת המחדל היא Sonnet 5.5.
+        המודל שבו משתמש עוזר ה-AI. כל המודלים עוברים דרך שער ה-LLM של מפ"י. ברירת המחדל היא Opus 5.5.
       </p>
       <div className="ai-model-list">
         {AI_MODELS.map((m) => (

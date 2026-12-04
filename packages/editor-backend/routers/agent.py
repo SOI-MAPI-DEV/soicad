@@ -1,8 +1,15 @@
-"""Claude API proxy for the in-editor AI drawer.
+"""Claude proxy for the in-editor AI drawer.
 
-The browser never holds the API key — it posts the user's message plus a compact
-drawing context here, and this route calls Claude with the model the backoffice
-selected (default: Sonnet 5.5). Answers are in Hebrew, grounded in the context.
+The browser never holds the key — it posts the user's message plus a compact
+drawing context here, and this route calls Claude through the MAPI LLM gateway
+(an Anthropic-compatible endpoint; every model passes through one key). Answers
+are in Hebrew, grounded in the context.
+
+Configuration (env vars, injected on Cloud Run from Secret Manager):
+  ANTHROPIC_BASE_URL  — the gateway, e.g. https://workspaces.mapi.gov.il
+  ANTHROPIC_API_KEY   — the gateway key
+Model ids are the clean Anthropic/Vertex form (e.g. "claude-opus-5-5"), not the
+Bedrock "global.anthropic.*" form. Default is the newest Opus.
 """
 
 from __future__ import annotations
@@ -15,13 +22,11 @@ from pydantic import BaseModel
 
 router = APIRouter()
 
-ALLOWED_MODELS = {
-    "claude-sonnet-5-5",
-    "claude-haiku-5-5",
-    "claude-opus-5-5",
-    "claude-fable-5-2",
-}
-DEFAULT_MODEL = "claude-sonnet-5-5"
+# The backend does not restrict which models exist — the MAPI gateway is the
+# source of truth and rejects an unknown id. The frontend (backoffice) sends the
+# chosen model id and we pass it through. Default to the newest Opus when the
+# request omits a model; override per environment with SOICAD_DEFAULT_MODEL.
+DEFAULT_MODEL = os.environ.get("SOICAD_DEFAULT_MODEL", "claude-opus-5-5")
 
 SYSTEM_PROMPT = (
     "אתה עוזר AI בתוך עורך CAD קדסטרלי של מרכז המיפוי לישראל (SOICAD). "
@@ -63,7 +68,8 @@ def _format_context(ctx: dict[str, Any]) -> str:
 
 @router.post("/agent", response_model=AgentResponse)
 async def agent(req: AgentRequest) -> AgentResponse:
-    model = req.model if req.model in ALLOWED_MODELS else DEFAULT_MODEL
+    # Pass the requested model straight through; the gateway validates it.
+    model = (req.model or DEFAULT_MODEL).strip() or DEFAULT_MODEL
 
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
@@ -78,7 +84,10 @@ async def agent(req: AgentRequest) -> AgentResponse:
     except ImportError:
         raise HTTPException(status_code=503, detail="anthropic SDK not installed")
 
-    client = Anthropic(api_key=api_key)
+    # Route through the MAPI gateway when ANTHROPIC_BASE_URL is set; otherwise the
+    # SDK talks to api.anthropic.com directly (useful for local dev).
+    base_url = os.environ.get("ANTHROPIC_BASE_URL")
+    client = Anthropic(api_key=api_key, base_url=base_url) if base_url else Anthropic(api_key=api_key)
     user_content = (
         f"הקשר השרטוט:\n{_format_context(req.context)}\n\n"
         f"שאלת המשתמש:\n{req.message}"
